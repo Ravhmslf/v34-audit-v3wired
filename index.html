@@ -128,6 +128,13 @@ tbody tr:hover{background:var(--sf2)}
 .r-M{background:rgba(107,203,161,.15);color:var(--pass);border:1px solid rgba(107,203,161,.3)}
 .r-P{background:rgba(224,181,116,.15);color:var(--warn);border:1px solid rgba(224,181,116,.3)}
 .r-X{background:rgba(226,133,133,.15);color:var(--fail);border:1px solid rgba(226,133,133,.3)}
+.r-INC{background:rgba(150,170,190,.15);color:#AFC9DE;border:1px dashed rgba(150,170,190,.45)}
+.tile.kpi.accent-mute{border-color:rgba(150,170,190,.28)}
+.tile.kpi.accent-mute .kpi-lbl .dot{background:#7C8DA0}
+.tile.kpi.accent-mute .kpi-val{color:#AFC9DE}
+.tile.kpi.kpi-inc-warn{border-color:rgba(224,181,116,.55);box-shadow:0 0 0 1px rgba(224,181,116,.18) inset}
+.tile.kpi.kpi-inc-warn .kpi-val{color:var(--warn)}
+.tile.kpi.kpi-inc-warn .kpi-sub{color:var(--warn);font-weight:700}
 .sev-badge{display:inline-block;padding:3px 8px;border-radius:4px;font-size:11px;font-weight:700;letter-spacing:.5px;font-family:monospace;min-width:22px;text-align:center}
 .source-item{padding:4px 0;font-size:12px}
 .source-item a{color:var(--ac);text-decoration:none;word-break:break-all}
@@ -473,6 +480,7 @@ tbody tr:hover{background:var(--sf2)}
 .sa-bar .met{background:var(--pass)}
 .sa-bar .par{background:var(--warn)}
 .sa-bar .mis{background:var(--fail)}
+.sa-bar .inc{background:#7C8DA0;background-image:repeating-linear-gradient(45deg,transparent 0 4px,rgba(0,0,0,.18) 4px 8px)}
 .sa-stat{font-size:11px;font-family:'JetBrains Mono',ui-monospace,monospace;color:var(--tx3);font-weight:600;min-width:55px;text-align:right;flex-shrink:0}
 .sa-chev{color:var(--tx3);transition:.2s;flex-shrink:0}
 .sa-row.open .sa-chev{transform:rotate(180deg);color:var(--ac)}
@@ -498,9 +506,11 @@ tbody tr:hover{background:var(--sf2)}
 .sa-sb.met .dot{background:var(--pass)}
 .sa-sb.par .dot{background:var(--warn)}
 .sa-sb.mis .dot{background:var(--fail)}
+.sa-sb.inc .dot{background:#7C8DA0}
 .sa-sb.met.active{background:rgba(107,203,161,.18);color:var(--pass);border-color:var(--pass)}
 .sa-sb.par.active{background:rgba(224,181,116,.18);color:var(--warn);border-color:var(--warn)}
 .sa-sb.mis.active{background:rgba(226,133,133,.18);color:var(--fail);border-color:var(--fail)}
+.sa-sb.inc.active{background:rgba(150,170,190,.18);color:#AFC9DE;border-color:#7C8DA0}
 /* Sections card wrapper */
 .sa-card{background:var(--sf);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-top:14px}
 .sa-card-h{font-size:11px;color:var(--tx3);text-transform:uppercase;letter-spacing:1.5px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between}
@@ -709,6 +719,7 @@ tbody tr:hover{background:var(--sf2)}
 .rh-detail-stat-val.met{color:#6BCBA1}
 .rh-detail-stat-val.par{color:#E0B574}
 .rh-detail-stat-val.miss{color:#E28585}
+.rh-detail-stat-val.inc{color:#AFC9DE}
 .rh-detail-stat-sub{font-size:10px;color:#6E89A3;margin-top:4px;font-weight:600}
 .rh-detail-r-h{font-size:10px;color:#6E89A3;text-transform:uppercase;letter-spacing:1.2px;font-weight:800;margin-bottom:10px}
 .rh-detail-action{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px dashed rgba(255,255,255,.07);font-size:12px;color:#AFC9DE}
@@ -1475,6 +1486,16 @@ function rollupEvaluated(list){
 }
 function escapeHtml(s){if(s==null)return '';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 function escapeHtmlNl(s){if(s==null)return '';var e=escapeHtml(s);return e.split(String.fromCharCode(13)+String.fromCharCode(10)).join('<br>').split(String.fromCharCode(10)).join('<br>').split(String.fromCharCode(13)).join('<br>');}
+// v37.1 — rating tooltip text. Mirrors RATING_TOOLTIP in the audit pipeline contract.
+function _ratingTooltip(r){
+  switch((r||'').toUpperCase()){
+    case 'M':   return 'Met \u2014 evaluator found explicit, page-cited evidence in the treatment plan.';
+    case 'P':   return 'Partial \u2014 present but incomplete or weakly worded.';
+    case 'X':   return 'Missing \u2014 evaluator searched and did not find this content. High confidence the TP omits it.';
+    case 'INC': return 'Inconclusive \u2014 evaluator could not verify either way. Typically retrieval missed the section, OCR was incomplete, or the criterion text is ambiguous. Manual review needed.';
+    default:    return '';
+  }
+}
 function sc(s){return s>=75?'#6BCBA1':s>=60?'#E0B574':'#E28585'}
 function av(a,k){return a.length?(a.reduce((s,x)=>s+(Number(x[k])||0),0)/a.length).toFixed(1):'0'}
 function bg(s){return s==='PASS'?'<span class="bp">PASS</span>':'<span class="bfl">FAIL</span>'}
@@ -3262,6 +3283,7 @@ function rd(a){
       const met = criteriaDetails.filter(c=>c.rating==='M').length;
       const partial = criteriaDetails.filter(c=>c.rating==='P').length;
       const missing = criteriaDetails.filter(c=>c.rating==='X').length;
+      const inconclusive = criteriaDetails.filter(c=>c.rating==='INC').length;
       const tot = criteriaDetails.length;
       const rubScore = Number(cr.overall_score) || 0;
       const rubPass = cr.pass_fail_status || 'N/A';
@@ -3360,11 +3382,12 @@ function rd(a){
           const subMet = subItems.filter(cc => cc.rating === 'M').length;
           const subPar = subItems.filter(cc => cc.rating === 'P').length;
           const subMis = subItems.filter(cc => cc.rating === 'X').length;
+          const subInc = subItems.filter(cc => cc.rating === 'INC').length;
           let chipDisp = stripSecNum(sec) || sec;
           groups[key].subs.push({
             full: sec, disp: chipDisp,
             count: sectionCounts[sec],
-            met: subMet, partial: subPar, missing: subMis
+            met: subMet, partial: subPar, missing: subMis, inconclusive: subInc
           });
         });
       } else {
@@ -3380,11 +3403,12 @@ function rd(a){
           const subMet = subItems.filter(cc => cc.rating === 'M').length;
           const subPar = subItems.filter(cc => cc.rating === 'P').length;
           const subMis = subItems.filter(cc => cc.rating === 'X').length;
+          const subInc = subItems.filter(cc => cc.rating === 'INC').length;
           let chipDisp = stripSecNum(sec) || sec;
           groups[key].subs.push({
             full: sec, disp: chipDisp,
             count: sectionCounts[sec],
-            met: subMet, partial: subPar, missing: subMis
+            met: subMet, partial: subPar, missing: subMis, inconclusive: subInc
           });
         });
       }
@@ -3401,6 +3425,7 @@ function rd(a){
         h += '<button class="sa-sb met'+(RF==='M'?' active':'')+'" data-rfilter="M"><span class="dot"></span>Met <span style="font-family:\'JetBrains Mono\',monospace;font-weight:700;opacity:.85">('+met+')</span></button>';
         h += '<button class="sa-sb par'+(RF==='P'?' active':'')+'" data-rfilter="P"><span class="dot"></span>Partial <span style="font-family:\'JetBrains Mono\',monospace;font-weight:700;opacity:.85">('+partial+')</span></button>';
         h += '<button class="sa-sb mis'+(RF==='X'?' active':'')+'" data-rfilter="X"><span class="dot"></span>Missing <span style="font-family:\'JetBrains Mono\',monospace;font-weight:700;opacity:.85">('+missing+')</span></button>';
+        h += '<button class="sa-sb inc'+(RF==='INC'?' active':'')+'" data-rfilter="INC" title="Evaluator could not verify either way \u2014 typically retrieval missed the section, OCR was incomplete, or the criterion text is ambiguous. Manual review recommended."><span class="dot"></span>Inconclusive <span style="font-family:\'JetBrains Mono\',monospace;font-weight:700;opacity:.85">('+inconclusive+')</span></button>';
         h += '</div>';
 
         // Accordion rows — one per group, NO 'All sections' row
@@ -3473,7 +3498,7 @@ function rd(a){
           h += '<div class="err-head">';
           h += '<div style="flex:1"><span style="color:var(--tx);font-weight:500">'+escapeHtml(c.criterion_text||'Criterion '+(i+1))+'</span></div>';
           h += '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0">';
-          h += '<span class="sev-badge r-'+(c.rating||'X')+'">'+escapeHtml(c.rating||'X')+'</span>';
+          h += '<span class="sev-badge r-'+(c.rating||'X')+'" title="'+_ratingTooltip(c.rating)+'">'+escapeHtml(c.rating||'X')+'</span>';
           h += '</div></div>';
           if(hasDetail){
             h += '<div class="err-body h">';
@@ -3954,9 +3979,9 @@ function renderRubricHeatmap(){
       var subSec = stripSecNum(rawSec);               // sub-section label (used in detail)
       var crit = c.criterion_text || c.criterion || 'Unknown criterion';
       var rating = (c.rating || 'X').toUpperCase();
-      if(rating !== 'M' && rating !== 'P' && rating !== 'X') rating = 'X';
+      if(rating !== 'M' && rating !== 'P' && rating !== 'X' && rating !== 'INC') rating = 'X';
       if(!sectionStats[macro]){
-        sectionStats[macro] = {M: 0, P: 0, X: 0, total: 0, label: macro};
+        sectionStats[macro] = {M: 0, P: 0, X: 0, INC: 0, total: 0, label: macro};
         sectionOrder.push(macro);
         sectionCriteria[macro] = [];
       }
@@ -3966,7 +3991,7 @@ function renderRubricHeatmap(){
       var normCrit = String(crit).toLowerCase().replace(/[\W_]+/g,' ').trim().substring(0,80);
       var critKey = macro + '\u00a7' + normCrit;
       if(!criteriaStats[critKey]){
-        criteriaStats[critKey] = {key: critKey, macro: macro, subSection: subSec, text: crit, M: 0, P: 0, X: 0, total: 0, providerFails: {}};
+        criteriaStats[critKey] = {key: critKey, macro: macro, subSection: subSec, text: crit, M: 0, P: 0, X: 0, INC: 0, total: 0, providerFails: {}};
         sectionCriteria[macro].push(critKey);
       }
       criteriaStats[critKey][rating]++;
@@ -3991,13 +4016,17 @@ function renderRubricHeatmap(){
     return '<div class="hm-empty-block" style="margin-top:14px"><div style="font-size:13px;color:#AFC9DE;margin-bottom:6px;font-weight:600">No custom rubric data in current filter</div><div>Audits that include rubric evaluations will populate this view.</div></div>';
   }
 
-  var totalM = 0, totalP = 0, totalX = 0;
+  var totalM = 0, totalP = 0, totalX = 0, totalINC = 0;
   sectionOrder.forEach(function(sec){
     totalM += sectionStats[sec].M;
     totalP += sectionStats[sec].P;
     totalX += sectionStats[sec].X;
+    totalINC += sectionStats[sec].INC || 0;
     totalCriteria += sectionStats[sec].total;
   });
+  // inc_ratio: page on >0.15 sustained over 3 consecutive runs (per telemetry contract)
+  var incDenom = (totalM + totalP + totalX + totalINC) || 1;
+  var incRatio = totalINC / incDenom;
 
   // Persist for click handler
   _RH_STATE.criteria = criteriaStats;
@@ -4009,6 +4038,11 @@ function renderRubricHeatmap(){
   h += '<div class="tile kpi accent-pass"><div class="kpi-lbl"><span class="dot"></span>Met</div><div class="kpi-val">' + totalM + '</div><div class="kpi-sub">criteria fully met</div></div>';
   h += '<div class="tile kpi accent-warn"><div class="kpi-lbl"><span class="dot"></span>Partial</div><div class="kpi-val">' + totalP + '</div><div class="kpi-sub">partially addressed</div></div>';
   h += '<div class="tile kpi accent-fail"><div class="kpi-lbl"><span class="dot"></span>Missing</div><div class="kpi-val">' + totalX + '</div><div class="kpi-sub">criteria absent</div></div>';
+  var incClass = incRatio > 0.15 ? 'kpi-inc-warn' : '';
+  var incSub = incRatio > 0.15
+    ? 'inc_ratio ' + (incRatio*100).toFixed(1) + '% \u2014 above 0.15 alert threshold'
+    : 'inc_ratio ' + (incRatio*100).toFixed(1) + '% \u2014 manual review recommended';
+  h += '<div class="tile kpi accent-mute ' + incClass + '" title="Evaluator could not verify either way. Typically retrieval missed the section, OCR was incomplete, or the criterion text is ambiguous."><div class="kpi-lbl"><span class="dot"></span>Inconclusive</div><div class="kpi-val">' + totalINC + '</div><div class="kpi-sub">' + incSub + '</div></div>';
   h += '</div>';
 
   h += '<div class="hm-section-h" style="margin-top:18px">Granular Heatmap <span class="badge">' + sectionOrder.length + ' sections &middot; ' + Object.keys(criteriaStats).length + ' unique criteria</span></div>';
@@ -4093,9 +4127,11 @@ function rhSel(critKey){
 
   // Build provider fail list
   var fails = Object.entries(c.providerFails || {}).sort(function(a,b){ return b[1]-a[1]; }).slice(0, 6);
+  var cInc = c.INC || 0;
   var metPct = c.total ? Math.round((c.M / c.total) * 100) : 0;
   var parPct = c.total ? Math.round((c.P / c.total) * 100) : 0;
   var missPct = c.total ? Math.round((c.X / c.total) * 100) : 0;
+  var incPct = c.total ? Math.round((cInc / c.total) * 100) : 0;
 
   var html = '';
   html += '<div class="rh-detail-l">';
@@ -4105,6 +4141,7 @@ function rhSel(critKey){
   html += '<div class="rh-detail-stat"><div class="rh-detail-stat-lbl">Met</div><div class="rh-detail-stat-val met">' + c.M + '</div><div class="rh-detail-stat-sub">' + metPct + '% of ratings</div></div>';
   html += '<div class="rh-detail-stat"><div class="rh-detail-stat-lbl">Partial</div><div class="rh-detail-stat-val par">' + c.P + '</div><div class="rh-detail-stat-sub">' + parPct + '% of ratings</div></div>';
   html += '<div class="rh-detail-stat"><div class="rh-detail-stat-lbl">Missing</div><div class="rh-detail-stat-val miss">' + c.X + '</div><div class="rh-detail-stat-sub">' + missPct + '% of ratings</div></div>';
+  html += '<div class="rh-detail-stat" title="Evaluator could not verify either way \u2014 manual review recommended."><div class="rh-detail-stat-lbl">Inconclusive</div><div class="rh-detail-stat-val inc">' + cInc + '</div><div class="rh-detail-stat-sub">' + incPct + '% of ratings</div></div>';
   html += '</div>';
   html += '</div>';
 
